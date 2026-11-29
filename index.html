@@ -30,6 +30,7 @@
       radial-gradient(120% 125% at 50% 44%, var(--paper-hi) 0%, var(--paper-hi) 22%, var(--paper) 60%, var(--paper-lo) 92%, #e2d3b9 100%);
     font-family:var(--ui-font);
     -webkit-font-smoothing:antialiased;
+    touch-action:none;
   }
   .scene{
     position:fixed;
@@ -347,7 +348,6 @@
   const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
   const MODE_KEYS = ['shine', 'aurora', 'gold', 'snow'];
 
-  // 把高辨識度的符號、數字與字母排在前面，提高換字時的動態視覺感
   const GLYPHS = '*#@%&+=~!?/\\|<>()[]{}0123456789ABCDEFGHIKLMNOPRSTUVWXYZ.:;-'.split('');
   const ROLE_ORDER = ['tree', 'light', 'star', 'trunk', 'base', 'bg', 'bgStar', 'snow', 'bell'];
   const ROLE_COUNTS = { tree: 4, light: 8, star: 3, trunk: 3, base: 3, bg: 4, bgStar: 2, snow: 4, bell: 6 };
@@ -358,7 +358,6 @@
     colorCursor += ROLE_COUNTS[role];
   }
 
-  // 拉開樹葉、樹幹與背景的色階，讓樹與樹幹在米白底上清楚跳出來
   const MODES = {
     shine: {
       label: '閃耀',
@@ -432,15 +431,13 @@
   let treeCells = [], starCells = [], bellCells = [], bells = [], featureLights = [], snow = [], sparks = [], bgDust = [];
   let treeInfo = null;
   let paperGradient = null;
-  let bgBase = null, bgBaseCtx = null;
+  let bgBase = null;
   const bgBaseCache = new Map();
 
-  // 預先算好的循環字元索引序列，換字時直接查表推進
   const RING_LEN = 2048, RING_MASK = RING_LEN - 1;
   const glyphRing = new Uint8Array(RING_LEN);
   const TREE_RATE = 4.2, LIGHT_RATE = 6.5, BG_RATE = 2.1, SNOW_RATE = 2.8, BELL_RATE = 5.4;
 
-  // 背景格定型陣列與空間桶索引
   const bg = {
     n: 0, gw: 64, gh: 64, cols: 1, rows: 1,
     x: null, y: null, s: null, a: null, ci: null, star: null, seq: null,
@@ -458,7 +455,6 @@
 
   function buildRing() {
     for (let i = 0; i < RING_LEN; i++) {
-      // 前 36 個字元包含明顯符號、數字與字母，讓換字動態清晰可感
       glyphRing[i] = Math.random() < 0.82 ? randInt(36) : randInt(GLYPHS.length);
     }
   }
@@ -518,7 +514,7 @@
   }
 
   function drawSprite(ctx, glyphIdx, colorIdx, x, y, scale = 1, alpha = 1) {
-    if (!atlas) return;
+    if (!atlas || alpha <= 0.005) return;
     const sx = glyphIdx * cellW;
     const sy = colorIdx * cellH;
     const w = (cellW / DPR) * scale;
@@ -538,7 +534,6 @@
     W = nw;
     H = nh;
     DPR = ndpr;
-    // 放大基礎字級，讓每個字元清楚可辨識
     FONT = clamp(6.8, Math.sqrt(W * H) / 165, 11.5);
     buildAtlas(mode);
 
@@ -570,15 +565,51 @@
     renderBgStatic();
   }
 
+  // 先讓樹在水平方向展開（尤其直屏時減少左右背景並往左右長），若超出可用空間再整體等比縮小
   function buildScene() {
+    const isPortrait = H >= W;
+    const safeTop = isPortrait ? Math.max(122, H * 0.165) : Math.max(88, H * 0.17);
+    const safeBottom = isPortrait ? Math.max(76, H * 0.105) : Math.max(66, H * 0.11);
+    const availH = Math.max(160, H - safeTop - safeBottom);
+    const availW = Math.max(140, W - (isPortrait ? 24 : 64));
+
+    // 第一步：盡量往左右長，直屏給較寬的水平比例
+    let maxHalf = isPortrait
+      ? Math.min(availW * 0.44, availH * 0.46)
+      : Math.min(W * 0.27, availH * 0.48);
+    let height = Math.min(availH * 0.82, maxHalf * (isPortrait ? 1.75 : 2.15));
+
+    // 第二步：若整體（含頂部星星與底部底座）仍超過可用高度或寬度，整體等比縮小
+    const starReserve = Math.max(height * 0.14, cellCssH * 9.5);
+    const baseReserve = Math.max(height * 0.08, cellCssH * 4.5);
+    const totalNeededH = height + starReserve + baseReserve;
+    let fitScale = 1;
+    if (totalNeededH > availH) {
+      fitScale = Math.min(fitScale, availH / totalNeededH);
+    }
+    if (maxHalf * 2.05 > availW) {
+      fitScale = Math.min(fitScale, availW / (maxHalf * 2.05));
+    }
+    fitScale = clamp(fitScale, 0.42, 1);
+
+    maxHalf *= fitScale;
+    height *= fitScale;
+
+    const bottom = Math.min(H - safeBottom - baseReserve * fitScale * 0.65, safeTop + starReserve * fitScale + height);
+    const top = bottom - height;
+    const baseY = bottom + Math.max(H * 0.036, cellCssH * 3.6) * fitScale;
+
     treeInfo = {
       cx: W * 0.5,
-      top: H * 0.255,
-      bottom: H * 0.815,
-      height: H * 0.56,
-      maxHalf: Math.min(W * 0.25, H * 0.27),
-      baseY: H * 0.862
+      top,
+      bottom,
+      height,
+      maxHalf,
+      baseY,
+      scale: fitScale,
+      portrait: isPortrait
     };
+
     treeCells = [];
     starCells = [];
     bellCells = [];
@@ -687,9 +718,10 @@
 
   function buildStarCells() {
     const info = treeInfo;
+    const sc = info.scale || 1;
     const cx = info.cx;
-    const cy = info.top - Math.max(H * 0.086, cellCssH * 7.5);
-    const R = Math.max(Math.min(W * 0.056, H * 0.082), cellCssH * 7.2);
+    const R = Math.max(Math.min(W * 0.056, H * 0.082), cellCssH * 7.2) * sc;
+    const cy = info.top - Math.max(H * 0.072, cellCssH * 6.5) * sc;
     const r = R * 0.43;
     const verts = [];
     for (let i = 0; i < 10; i++) {
@@ -738,11 +770,12 @@
 
   function buildTrunkAndBase() {
     const info = treeInfo;
+    const sc = info.scale || 1;
     const cw = cellCssW, ch = cellCssH;
     const trunkC = ROLE_OFFSET.trunk, baseC = ROLE_OFFSET.base;
-    const trunkTop = info.bottom - H * 0.012;
-    const trunkBottom = info.baseY - H * 0.012;
-    const maxTrunkHalf = Math.max(cw * 2.4, Math.min(W * 0.028, H * 0.034));
+    const trunkTop = info.bottom - H * 0.01 * sc;
+    const trunkBottom = info.baseY - H * 0.01 * sc;
+    const maxTrunkHalf = Math.max(cw * 2.2, Math.min(W * 0.028, H * 0.034) * sc);
     for (let y = trunkTop; y < trunkBottom; y += ch) {
       const t = (y - trunkTop) / Math.max(1, trunkBottom - trunkTop);
       const half = maxTrunkHalf * (0.8 + 0.2 * t);
@@ -755,7 +788,7 @@
 
     const baseY = info.baseY;
     const rx = info.maxHalf * 0.42;
-    const ry = Math.max(H * 0.028, ch * 3.6);
+    const ry = Math.max(H * 0.024, ch * 3.2) * sc;
     for (let row = -1; row <= Math.ceil((ry * 2) / ch); row++) {
       const y = baseY - ry + row * ch;
       const t = (y - (baseY - ry)) / (ry * 2);
@@ -772,18 +805,18 @@
     }
   }
 
-  // 用前景彩色字元組成鈴鐺，並建立可點擊的鈴鐺物件
   function buildBells() {
     const info = treeInfo;
+    const sc = info.scale || 1;
     const bellC = ROLE_OFFSET.bell;
     const cw = cellCssW, ch = cellCssH;
     const specs = [
-      { id: 'bell-top-l', nx: -0.22, ny: 0.24, r: Math.max(18, FONT * 2.4), cIdx: 0 },
-      { id: 'bell-top-r', nx: 0.23, ny: 0.28, r: Math.max(18, FONT * 2.4), cIdx: 1 },
-      { id: 'bell-mid-l', nx: -0.44, ny: 0.50, r: Math.max(21, FONT * 2.8), cIdx: 2 },
-      { id: 'bell-mid-r', nx: 0.45, ny: 0.54, r: Math.max(21, FONT * 2.8), cIdx: 3 },
-      { id: 'bell-low-l', nx: -0.66, ny: 0.76, r: Math.max(23, FONT * 3.0), cIdx: 4 },
-      { id: 'bell-low-r', nx: 0.68, ny: 0.79, r: Math.max(23, FONT * 3.0), cIdx: 5 }
+      { id: 'bell-top-l', nx: -0.22, ny: 0.24, r: Math.max(15, FONT * 2.2) * sc, cIdx: 0 },
+      { id: 'bell-top-r', nx: 0.23, ny: 0.28, r: Math.max(15, FONT * 2.2) * sc, cIdx: 1 },
+      { id: 'bell-mid-l', nx: -0.44, ny: 0.50, r: Math.max(17, FONT * 2.5) * sc, cIdx: 2 },
+      { id: 'bell-mid-r', nx: 0.45, ny: 0.54, r: Math.max(17, FONT * 2.5) * sc, cIdx: 3 },
+      { id: 'bell-low-l', nx: -0.64, ny: 0.76, r: Math.max(19, FONT * 2.7) * sc, cIdx: 4 },
+      { id: 'bell-low-r', nx: 0.65, ny: 0.79, r: Math.max(19, FONT * 2.7) * sc, cIdx: 5 }
     ];
 
     for (let idx = 0; idx < specs.length; idx++) {
@@ -795,7 +828,7 @@
         index: idx,
         x: cx,
         y: cy,
-        radius: Math.max(sp.r * 1.35, 22),
+        radius: Math.max(sp.r * 1.35, 20 * sc),
         shake: 0,
         pulse: 0,
         colorIndex: bellC + (sp.cIdx % ROLE_COUNTS.bell),
@@ -804,13 +837,12 @@
 
       const rx = sp.r * 0.72;
       const ry = sp.r * 0.85;
-      const stepsX = Math.max(5, Math.ceil((rx * 2) / cw));
-      const stepsY = Math.max(6, Math.ceil((ry * 2) / ch));
+      const stepsX = Math.max(4, Math.ceil((rx * 2) / cw));
+      const stepsY = Math.max(5, Math.ceil((ry * 2) / ch));
 
       for (let iy = -stepsY; iy <= stepsY; iy++) {
-        const ny = iy / stepsY; // -1 (頂環) .. +1 (鐘口下緣)
+        const ny = iy / stepsY;
         if (ny < -0.95 || ny > 0.95) continue;
-        // 鐘形輪廓：上半圓拱、下半向外展開
         const bellWidth = ny < -0.55
           ? 0.24
           : (0.35 + 0.65 * Math.pow(clamp((ny + 0.55) / 1.5, 0, 1), 0.75));
@@ -821,7 +853,6 @@
           const ax = Math.abs(nx);
           if (ax > bellWidth * flareBottom) continue;
 
-          // 鈴鐺中央下方留出鐘舌小點
           const isClapper = ny > 0.72 && ax < 0.16;
           const isRim = ny > 0.68 && ax >= bellWidth * 0.78;
           const isCrown = ny < -0.52;
@@ -854,7 +885,6 @@
     }
   }
 
-  // 預留的鈴鐺點擊互動函式：之後可在此擴充音效、連擊或客製效果
   function handleBellClick(bell) {
     if (!bell) return;
     bell.shake = 1;
@@ -871,14 +901,19 @@
     return null;
   }
 
+  // 直屏時減少左右背景，讓樹可以往左右長且左右留白清爽
   function initBgLayers() {
     const cw = cellCssW, ch = cellCssH;
     const info = treeInfo;
+    const sidePad = info.portrait ? Math.max(cw * 5, W * 0.09) : cw * 2.2;
     const treeClear = (x, y) => {
+      if (info.portrait && Math.abs(x - info.cx) < info.maxHalf + sidePad && y >= info.top - ch * 6 && y <= info.baseY + ch * 2) {
+        return true;
+      }
       const t = (y - info.top) / info.height;
-      if (t < -0.12 || t > 1.12) return false;
-      const half = info.maxHalf * (0.075 + 0.925 * Math.pow(clamp(t, 0, 1), 0.94)) * 0.86;
-      return Math.abs(x - info.cx) < half + cw * 2.2 && y < info.bottom + H * 0.015;
+      if (t < -0.14 || t > 1.14) return false;
+      const half = info.maxHalf * (0.075 + 0.925 * Math.pow(clamp(t, 0, 1), 0.94)) * 0.88;
+      return Math.abs(x - info.cx) < half + cw * 2.2 && y < info.bottom + H * 0.02;
     };
 
     const cap = Math.ceil(cols * rows * 1.15) + 96;
@@ -891,12 +926,13 @@
     bg.seq = new Uint16Array(cap);
     let k = 0;
 
+    const bgSkipChance = info.portrait ? 0.36 : 0.08;
     for (let row = 0; row < rows && k < cap; row++) {
       const y = row * ch;
       for (let col = 0; col < cols && k < cap; col++) {
         const x = col * cw + (row & 1 ? cw * 0.34 : 0);
         if (treeClear(x, y)) continue;
-        if (Math.random() < 0.08) continue;
+        if (Math.random() < bgSkipChance) continue;
         bg.x[k] = x;
         bg.y[k] = y;
         bg.s[k] = rand(0.92, 0.76);
@@ -907,7 +943,7 @@
       }
     }
 
-    const speckles = Math.round((W * H) / 16000);
+    const speckles = Math.round((W * H) / (info.portrait ? 28000 : 16000));
     for (let i = 0; i < speckles && k < cap; i++) {
       const x = rand(W), y = rand(H);
       if (treeClear(x, y)) continue;
@@ -976,7 +1012,7 @@
   }
 
   function renderBgStatic() {
-    const cacheKey = `${mode}|${Math.round(W)}x${Math.round(H)}@${DPR}|f${FONT.toFixed(1)}`;
+    const cacheKey = `${mode}|${Math.round(W)}x${Math.round(H)}@${DPR}|f${FONT.toFixed(1)}|p${treeInfo?.portrait ? 1 : 0}`;
     const cached = bgBaseCache.get(cacheKey);
     if (cached) {
       bgBase = cached;
@@ -1028,22 +1064,31 @@
     }
   }
 
-  // 在局部方塊內先用靜態底圖覆蓋舊字元，再畫出受影響的背景字元（含吹散與加速換字）
-  function repaintBgLocal(x0, y0, x1, y1, extraRate) {
+  // 清除圓形影響區內的底圖字元後，只畫出位移或加速換字後的字元（不疊加加深，避免方形陰影）
+  function repaintPointerDisc(px, py, radius) {
     if (!bgBase || !bg.grid) return;
-    const pad = Math.ceil(FONT * 3.5);
-    const rx0 = clamp(Math.floor(x0 - pad), 0, W);
-    const ry0 = clamp(Math.floor(y0 - pad), 0, H);
-    const rx1 = clamp(Math.ceil(x1 + pad), 0, W);
-    const ry1 = clamp(Math.ceil(y1 + pad), 0, H);
+    const pad = Math.ceil(FONT * 3);
+    const rx0 = clamp(Math.floor(px - radius - pad), 0, W);
+    const ry0 = clamp(Math.floor(py - radius - pad), 0, H);
+    const rx1 = clamp(Math.ceil(px + radius + pad), 0, W);
+    const ry1 = clamp(Math.ceil(py + radius + pad), 0, H);
     const rw = rx1 - rx0, rh = ry1 - ry0;
     if (rw <= 0 || rh <= 0) return;
 
-    const sx = rx0 * DPR, sy = ry0 * DPR, sw = rw * DPR, sh = rh * DPR;
-    bgCtx.drawImage(bgBase, sx, sy, sw, sh, rx0, ry0, rw, rh);
+    bgCtx.save();
+    bgCtx.beginPath();
+    bgCtx.arc(px, py, radius + pad * 0.5, 0, Math.PI * 2);
+    bgCtx.clip();
+
+    // 先還原純底色與漸層，再只畫圓內字元，避免雙重疊加產生方框陰影
+    bgCtx.fillStyle = paperGradient;
+    bgCtx.fillRect(rx0, ry0, rw, rh);
 
     const bgC = ROLE_OFFSET.bg, bgStarC = ROLE_OFFSET.bgStar;
-    forEachBgIn(rx0 - pad, ry0 - pad, rx1 + pad, ry1 + pad, i => {
+    forEachBgIn(rx0, ry0, rx1, ry1, i => {
+      const dist = Math.hypot(bg.x[i] - px, bg.y[i] - py);
+      if (dist > radius + pad * 0.5) return;
+      const fall = clamp(1 - dist / (radius + pad * 0.5), 0, 1);
       let ox = 0, oy = 0;
       if (!reduced) {
         const off = fieldOffset(bg.x[i], bg.y[i]);
@@ -1051,9 +1096,11 @@
         oy = off[1];
       }
       const colorIdx = (bg.star[i] ? bgStarC : bgC) + bg.ci[i];
-      const g = bgGlyphIndex(i, extraRate);
-      drawSprite(bgCtx, g, colorIdx, bg.x[i] + ox, bg.y[i] + oy, bg.s[i], Math.min(0.65, bg.a[i] * 1.15));
+      const g = bgGlyphIndex(i, 6.5 * fall);
+      drawSprite(bgCtx, g, colorIdx, bg.x[i] + ox, bg.y[i] + oy, bg.s[i], bg.a[i]);
     });
+
+    bgCtx.restore();
   }
 
   function drawBgFrame() {
@@ -1062,19 +1109,9 @@
     bgCtx.fillRect(0, 0, W, H);
     if (bgBase) bgCtx.drawImage(bgBase, 0, 0, W, H);
 
-    // 指標經過周圍背景時：吹散位移＋加快換字
     if (!reduced && pointer.active && pointer.x > -999) {
-      const r = Math.max(24, field.size * 0.65);
-      repaintBgLocal(pointer.x - r, pointer.y - r, pointer.x + r, pointer.y + r, 7.5);
-    }
-
-    // 少量隨機區塊持續換字，維持背景動態且不重畫全螢幕
-    if (!reduced && bg.grid && bg.cols > 0 && bg.rows > 0) {
-      for (let t = 0; t < 2; t++) {
-        const bx = randInt(bg.cols) * bg.gw;
-        const by = randInt(bg.rows) * bg.gh;
-        repaintBgLocal(bx, by, bx + bg.gw, by + bg.gh, 3.5);
-      }
+      const r = Math.max(26, field.size * 0.72);
+      repaintPointerDisc(pointer.x, pointer.y, r);
     }
 
     for (const d of bgDust) {
@@ -1129,7 +1166,6 @@
       if (Math.abs(vy[i]) < 0.01) vy[i] = 0;
     }
     if (!pointer.active || !pointer.moved) return;
-    // 吹散半徑控制在原本的 1/3 到 1/4 左右
     const R = Math.max(20, size * 0.5);
     const R2 = R * R;
     const px = pointer.x, py = pointer.y;
@@ -1176,7 +1212,6 @@
     ];
   }
 
-  // 定期推進少量背景格的基礎序列起點，避免長期停留在同一組字元
   function advanceBgSeq(dt) {
     bgSwapClock += dt;
     if (bgSwapClock < 0.08 || !bg.n) return;
@@ -1429,12 +1464,19 @@
       spawnSparks(e.clientX, e.clientY);
     }
   }, { passive: true });
+  window.addEventListener('pointerup', e => {
+    if (e.pointerType === 'touch') {
+      pointer.active = false;
+      pointer.x = pointer.y = -9999;
+    }
+  }, { passive: true });
   window.addEventListener('pointerleave', () => {
     pointer.active = false;
     pointer.x = pointer.y = -9999;
   }, { passive: true });
   window.addEventListener('pointercancel', () => {
     pointer.active = false;
+    pointer.x = pointer.y = -9999;
   }, { passive: true });
 
   window.addEventListener('keydown', e => {
@@ -1504,3 +1546,4 @@
 </script>
 </body>
 </html>
+```[cite: 1]
