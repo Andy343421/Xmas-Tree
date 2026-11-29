@@ -1,0 +1,1506 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f5efe3">
+<title>Merry Christmas — A Tree of Characters</title>
+<style>
+  :root{
+    --paper-hi:#fbf7ee;
+    --paper:#f3ece0;
+    --paper-lo:#e8dcc8;
+    --ink:#2f3627;
+    --ink-soft:#5c5f4b;
+    --ink-faint:#858068;
+    --gold:#a47933;
+    --gold-soft:#c8a562;
+    --line:rgba(67,65,44,.18);
+    --glass:rgba(251,247,239,.72);
+    --ui-font:"Avenir Next","Futura","Century Gothic","Segoe UI",system-ui,sans-serif;
+    --serif:"Iowan Old Style","Palatino Linotype","Book Antiqua",Palatino,Georgia,serif;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{
+    margin:0;
+    overflow:hidden;
+    color:var(--ink);
+    background:
+      radial-gradient(120% 125% at 50% 44%, var(--paper-hi) 0%, var(--paper-hi) 22%, var(--paper) 60%, var(--paper-lo) 92%, #e2d3b9 100%);
+    font-family:var(--ui-font);
+    -webkit-font-smoothing:antialiased;
+  }
+  .scene{
+    position:fixed;
+    inset:0;
+    z-index:1;
+    pointer-events:none;
+  }
+  canvas{
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    display:block;
+  }
+  #bgCanvas{z-index:1}
+  #treeCanvas{z-index:2}
+  .topbar{
+    position:fixed;
+    inset:0 0 auto 0;
+    z-index:10;
+    display:flex;
+    align-items:flex-start;
+    justify-content:space-between;
+    gap:24px;
+    padding:clamp(20px,3.1vw,44px) clamp(18px,3.2vw,48px);
+    pointer-events:none;
+  }
+  .brand{
+    pointer-events:auto;
+    max-width:52vw;
+    animation:settle .85s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .eyebrow{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin:0 0 7px;
+    color:var(--ink-soft);
+    font-size:clamp(8.5px,1.05vw,10.5px);
+    font-weight:600;
+    letter-spacing:.235em;
+    line-height:1.4;
+    text-transform:uppercase;
+    white-space:nowrap;
+  }
+  .eyebrow::before{
+    content:"";
+    width:24px;
+    height:1px;
+    background:linear-gradient(90deg,var(--gold),rgba(164,121,51,.15));
+  }
+  h1{
+    margin:0;
+    color:var(--ink);
+    font-family:var(--serif);
+    font-size:clamp(24px,3.1vw,42px);
+    font-weight:400;
+    line-height:.98;
+    letter-spacing:-.025em;
+  }
+  h1 em{
+    color:var(--gold);
+    font-style:normal;
+  }
+  .brand-sub{
+    margin:9px 0 0;
+    color:var(--ink-faint);
+    font-size:clamp(8.5px,.95vw,10px);
+    letter-spacing:.18em;
+    text-transform:uppercase;
+  }
+  .mode-wrap{
+    pointer-events:auto;
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+    gap:7px;
+    animation:settle .85s .08s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .mode-label{
+    padding-right:7px;
+    color:var(--ink-faint);
+    font-size:8.5px;
+    font-weight:600;
+    letter-spacing:.24em;
+    text-transform:uppercase;
+  }
+  .mode-switch{
+    display:flex;
+    align-items:center;
+    gap:3px;
+    padding:5px;
+    border:1px solid rgba(72,68,46,.16);
+    border-radius:999px;
+    background:var(--glass);
+    box-shadow:
+      0 1px 0 rgba(255,255,255,.92) inset,
+      0 10px 28px rgba(91,72,39,.07),
+      0 2px 6px rgba(91,72,39,.045);
+    -webkit-backdrop-filter:blur(10px) saturate(1.1);
+    backdrop-filter:blur(10px) saturate(1.1);
+  }
+  .mode-btn{
+    position:relative;
+    appearance:none;
+    border:0;
+    border-radius:999px;
+    padding:8px 12px 8px 10px;
+    background:transparent;
+    color:var(--ink-soft);
+    font:600 10.5px/1 var(--ui-font);
+    letter-spacing:.1em;
+    white-space:nowrap;
+    cursor:pointer;
+    transition:background .22s ease,color .22s ease,box-shadow .22s ease,transform .18s ease;
+    touch-action:manipulation;
+  }
+  .mode-btn::before{
+    content:"";
+    display:inline-block;
+    width:5px;
+    height:5px;
+    margin-right:6px;
+    border-radius:50%;
+    vertical-align:1px;
+    background:var(--dot,#b7a36f);
+    box-shadow:0 0 0 1px rgba(58,52,34,.12) inset;
+    opacity:.88;
+    transition:transform .22s ease,box-shadow .22s ease;
+  }
+  .mode-btn:hover{background:rgba(255,252,245,.75);color:var(--ink)}
+  .mode-btn:active{transform:scale(.97)}
+  .mode-btn[aria-pressed="true"]{
+    color:#fbf7ee;
+    background:var(--ink);
+    box-shadow:0 1px 0 rgba(255,255,255,.15) inset,0 4px 12px rgba(47,49,35,.16);
+  }
+  .mode-btn[aria-pressed="true"]::before{
+    transform:scale(1.25);
+    box-shadow:0 0 7px var(--dot),0 0 0 1.5px rgba(255,248,231,.35);
+  }
+  .mode-btn:focus-visible{
+    outline:2px solid var(--gold);
+    outline-offset:3px;
+  }
+  .hint{
+    position:fixed;
+    left:clamp(18px,3.2vw,48px);
+    bottom:clamp(18px,3vw,38px);
+    z-index:10;
+    pointer-events:none;
+    color:var(--ink-soft);
+    animation:settle .85s .16s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .hint-line{
+    display:flex;
+    align-items:center;
+    flex-wrap:wrap;
+    gap:6px;
+    font-size:9.5px;
+    font-weight:500;
+    letter-spacing:.09em;
+  }
+  .hint-line + .hint-line{margin-top:5px;color:var(--ink-faint);font-size:8.5px;letter-spacing:.13em}
+  .key{
+    display:inline-flex;
+    align-items:center;
+    min-height:20px;
+    padding:4px 7px;
+    border:1px solid rgba(70,66,44,.18);
+    border-radius:5px;
+    background:rgba(252,248,240,.68);
+    color:var(--ink);
+    font-size:8px;
+    font-weight:700;
+    letter-spacing:.12em;
+    box-shadow:0 1px 0 rgba(255,255,255,.65) inset;
+  }
+  .dot-sep{color:var(--gold-soft);margin:0 1px}
+  .signature{
+    position:fixed;
+    right:clamp(18px,3.2vw,48px);
+    bottom:clamp(18px,3vw,38px);
+    z-index:10;
+    display:flex;
+    align-items:flex-end;
+    gap:9px;
+    pointer-events:none;
+    text-align:right;
+    animation:settle .85s .22s cubic-bezier(.2,.7,.2,1) both;
+  }
+  .sig-mark{
+    color:var(--gold);
+    font-family:var(--serif);
+    font-size:22px;
+    line-height:1;
+    transform:translateY(1px);
+  }
+  .sig-copy{
+    color:var(--ink-soft);
+    font-size:8px;
+    line-height:1.65;
+    letter-spacing:.15em;
+    text-transform:uppercase;
+  }
+  .sig-copy strong{
+    display:block;
+    color:var(--ink);
+    font-weight:600;
+    letter-spacing:.12em;
+  }
+  .sig-copy span{color:var(--ink-faint)}
+  .sr-only{
+    position:absolute;
+    width:1px;height:1px;
+    padding:0;margin:-1px;
+    overflow:hidden;clip:rect(0,0,0,0);
+    white-space:nowrap;border:0;
+  }
+  @keyframes settle{
+    from{opacity:0;transform:translateY(7px)}
+    to{opacity:1;transform:translateY(0)}
+  }
+  @media (max-width:760px){
+    .topbar{padding:17px 16px}
+    .brand{max-width:56vw}
+    .brand-sub{display:none}
+    .eyebrow{font-size:8px;letter-spacing:.17em;gap:7px;margin-bottom:5px}
+    .eyebrow::before{width:14px}
+    h1{font-size:24px}
+    .mode-wrap{
+      position:fixed;
+      top:78px;
+      right:14px;
+      align-items:flex-end;
+    }
+    .mode-label{display:none}
+    .mode-switch{padding:4px;gap:1px}
+    .mode-btn{padding:7px 8px 7px 7px;font-size:9px;letter-spacing:.06em}
+    .mode-btn::before{width:4px;height:4px;margin-right:4px}
+    .hint{left:16px;bottom:18px;max-width:64vw}
+    .hint-line{font-size:8.5px;letter-spacing:.06em}
+    .hint-line + .hint-line{display:none}
+    .key{min-height:19px;padding:4px 6px;font-size:7.5px}
+    .signature{right:16px;bottom:18px}
+    .sig-mark{font-size:17px}
+    .sig-copy{font-size:7px;line-height:1.55}
+    .sig-copy span{display:none}
+  }
+  @media (max-width:430px){
+    .mode-wrap{top:72px;right:10px}
+    .mode-btn{padding:6px 6px 6px 6px;font-size:8.5px}
+    .mode-btn::before{margin-right:3px}
+    .brand{max-width:62vw}
+    h1{font-size:21px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    .brand,.mode-wrap,.hint,.signature{animation:none}
+    *{scroll-behavior:auto!important}
+  }
+</style>
+</head>
+<body>
+<div class="scene" aria-hidden="true">
+  <canvas id="bgCanvas"></canvas>
+  <canvas id="treeCanvas"></canvas>
+</div>
+
+<header class="topbar">
+  <div class="brand">
+    <p class="eyebrow">Dec 25 <span aria-hidden="true">·</span> A digital greeting</p>
+    <h1>Merry <em>Christmas</em></h1>
+    <p class="brand-sub">Characters in motion, quietly glowing</p>
+  </div>
+  <div class="mode-wrap">
+    <div class="mode-label">Atmosphere</div>
+    <nav class="mode-switch" role="group" aria-label="配色模式">
+      <button class="mode-btn" type="button" data-mode="shine" aria-pressed="true" style="--dot:#e1b850">閃耀</button>
+      <button class="mode-btn" type="button" data-mode="aurora" aria-pressed="false" style="--dot:#78b9ae">極光</button>
+      <button class="mode-btn" type="button" data-mode="gold" aria-pressed="false" style="--dot:#c69048">暖金</button>
+      <button class="mode-btn" type="button" data-mode="snow" aria-pressed="false" style="--dot:#9fb8ca">雪夜</button>
+    </nav>
+  </div>
+</header>
+
+<div class="hint" aria-hidden="true">
+  <div class="hint-line">
+    <span class="key">移動</span> 吹散字元
+    <span class="dot-sep">/</span>
+    <span class="key">點擊</span> 點亮火花或鈴鐺
+  </div>
+  <div class="hint-line">SPACE&nbsp;/&nbsp;M&nbsp;&nbsp;切換氛圍&nbsp;&nbsp;·&nbsp;&nbsp;?mode=aurora</div>
+</div>
+
+<div class="signature" aria-hidden="true">
+  <div class="sig-mark">✳</div>
+  <div class="sig-copy">
+    <strong>A tree of characters</strong>
+    <span>Handmade for the quiet hours · 2026</span>
+  </div>
+</div>
+
+<p id="status" class="sr-only" aria-live="polite">目前模式：閃耀</p>
+<noscript><p style="position:fixed;inset:auto 20px 20px;z-index:20">請啟用 JavaScript 以觀看字元聖誕樹。</p></noscript>
+
+<script>
+(() => {
+  'use strict';
+
+  const bgCanvas = document.getElementById('bgCanvas');
+  const treeCanvas = document.getElementById('treeCanvas');
+  const bgCtx = bgCanvas.getContext('2d', { alpha: true });
+  const treeCtx = treeCanvas.getContext('2d', { alpha: true });
+  const statusEl = document.getElementById('status');
+  const reduceQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const MODE_KEYS = ['shine', 'aurora', 'gold', 'snow'];
+
+  // 把高辨識度的符號、數字與字母排在前面，提高換字時的動態視覺感
+  const GLYPHS = '*#@%&+=~!?/\\|<>()[]{}0123456789ABCDEFGHIKLMNOPRSTUVWXYZ.:;-'.split('');
+  const ROLE_ORDER = ['tree', 'light', 'star', 'trunk', 'base', 'bg', 'bgStar', 'snow', 'bell'];
+  const ROLE_COUNTS = { tree: 4, light: 8, star: 3, trunk: 3, base: 3, bg: 4, bgStar: 2, snow: 4, bell: 6 };
+  const ROLE_OFFSET = {};
+  let colorCursor = 0;
+  for (const role of ROLE_ORDER) {
+    ROLE_OFFSET[role] = colorCursor;
+    colorCursor += ROLE_COUNTS[role];
+  }
+
+  // 拉開樹葉、樹幹與背景的色階，讓樹與樹幹在米白底上清楚跳出來
+  const MODES = {
+    shine: {
+      label: '閃耀',
+      paper: ['#fbf7ee', '#f3ece0', '#e8dcc8'],
+      tree: ['#1b3622', '#264b2e', '#34633a', '#467d47'],
+      lights: ['#d98a1c', '#c93b2b', '#238573', '#e0a938', '#9b3d52', '#2b73a6', '#d45d1e', '#588c27'],
+      star: ['#b8831c', '#dba332', '#f2cf78'],
+      trunk: ['#3b2718', '#4e3421', '#63432b'],
+      base: ['#8d7752', '#a68e64', '#bfa67a'],
+      bg: ['#b8ae99', '#aba18c', '#c4bba6', '#9f9580'],
+      bgStar: ['#9c9076', '#8d8168'],
+      snow: ['#5b7e96', '#7fa1b8', '#ffffff', '#9eb9c9'],
+      bell: ['#d43b2c', '#e69d1e', '#24826e', '#c94c7e', '#e3b838', '#3376a8'],
+      accent: '#b4822c',
+      glow: 0.24
+    },
+    aurora: {
+      label: '極光',
+      paper: ['#f9f6ec', '#f0ebe0', '#e3ddd0'],
+      tree: ['#153835', '#1d4d48', '#27665e', '#358074'],
+      lights: ['#2ea88d', '#6962b8', '#369bb8', '#d4a64a', '#c95b4b', '#3885a3', '#8c549e', '#5fa14b'],
+      star: ['#3c8276', '#5aa899', '#9ad4c7'],
+      trunk: ['#2c3835', '#3b4a46', '#4c5e59'],
+      base: ['#7f8f83', '#95a699', '#abbcb0'],
+      bg: ['#abb3a6', '#9ea699', '#b7bfb2', '#929b8e'],
+      bgStar: ['#879488', '#78857a'],
+      snow: ['#537c91', '#79a1b5', '#ffffff', '#9db8c4'],
+      bell: ['#289c82', '#7365ba', '#d49e3c', '#c7566c', '#3b95b3', '#5ba352'],
+      accent: '#3b8275',
+      glow: 0.27
+    },
+    gold: {
+      label: '暖金',
+      paper: ['#fcf6ea', '#f4ead8', '#e8d8bd'],
+      tree: ['#332c14', '#473c1b', '#5e4f23', '#78652d'],
+      lights: ['#c97d10', '#d9981e', '#e8be49', '#b53d29', '#8a5224', '#de9f28', '#c9671c', '#7a6f22'],
+      star: ['#b57b14', '#dca028', '#f5d37d'],
+      trunk: ['#382212', '#4c2f19', '#613d22'],
+      base: ['#997c4e', '#b39360', '#c9a974'],
+      bg: ['#b8a789', '#ab9a7c', '#c4b395', '#9e8d70'],
+      bgStar: ['#9c8764', '#8c7756'],
+      snow: ['#7d6946', '#a38c63', '#fffdf7', '#c2aa80'],
+      bell: ['#c93826', '#de9518', '#b87614', '#9c3d59', '#e3b332', '#4d7c47'],
+      accent: '#a8741c',
+      glow: 0.25
+    },
+    snow: {
+      label: '雪夜',
+      paper: ['#f8f6ef', '#eeece5', '#e1dfd8'],
+      tree: ['#233242', '#2e4357', '#3b566e', '#4c6c87'],
+      lights: ['#3b7da8', '#6b85a8', '#8fb6cc', '#d4a64a', '#b5564b', '#4982a6', '#6d659e', '#6f968a'],
+      star: ['#597c96', '#7fa5bf', '#bcd8e8'],
+      trunk: ['#2d2e30', '#3d3f42', '#505357'],
+      base: ['#888c91', '#9ea2a6', '#b4b8bc'],
+      bg: ['#a8acb0', '#9ba0a4', '#b4b8bc', '#8f9498'],
+      bgStar: ['#7e868c', '#70787e'],
+      snow: ['#4d728a', '#749ab0', '#ffffff', '#9bb8c7'],
+      bell: ['#3979a3', '#c7564b', '#d4a242', '#68629e', '#458a7e', '#8faec2'],
+      accent: '#547a94',
+      glow: 0.30
+    }
+  };
+
+  let mode = 'shine';
+  let W = 0, H = 0, DPR = 1, FONT = 8;
+  let cols = 0, rows = 0;
+  let cellCssW = 1, cellCssH = 1;
+  let cellW = 1, cellH = 1, atlasBaseline = 1;
+  let atlas = null, glowCache = new Map(), atlasKey = '';
+  let colors = [];
+  let treeCells = [], starCells = [], bellCells = [], bells = [], featureLights = [], snow = [], sparks = [], bgDust = [];
+  let treeInfo = null;
+  let paperGradient = null;
+  let bgBase = null, bgBaseCtx = null;
+  const bgBaseCache = new Map();
+
+  // 預先算好的循環字元索引序列，換字時直接查表推進
+  const RING_LEN = 2048, RING_MASK = RING_LEN - 1;
+  const glyphRing = new Uint8Array(RING_LEN);
+  const TREE_RATE = 4.2, LIGHT_RATE = 6.5, BG_RATE = 2.1, SNOW_RATE = 2.8, BELL_RATE = 5.4;
+
+  // 背景格定型陣列與空間桶索引
+  const bg = {
+    n: 0, gw: 64, gh: 64, cols: 1, rows: 1,
+    x: null, y: null, s: null, a: null, ci: null, star: null, seq: null,
+    grid: null
+  };
+
+  const pointer = { x: -9999, y: -9999, dx: 0, dy: 0, active: false, moved: 0 };
+  const field = { cols: 0, rows: 0, size: 40, vx: null, vy: null };
+  let time = 0, lastTs = 0, raf = 0, started = false, bgSwapClock = 0;
+  let reduced = reduceQuery.matches;
+
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const rand = (a = 1, b = 0) => b + Math.random() * (a - b);
+  const randInt = n => (Math.random() * n) | 0;
+
+  function buildRing() {
+    for (let i = 0; i < RING_LEN; i++) {
+      // 前 36 個字元包含明顯符號、數字與字母，讓換字動態清晰可感
+      glyphRing[i] = Math.random() < 0.82 ? randInt(36) : randInt(GLYPHS.length);
+    }
+  }
+
+  function colorList(m) {
+    const d = MODES[m];
+    return [...d.tree, ...d.lights, ...d.star, ...d.trunk, ...d.base, ...d.bg, ...d.bgStar, ...d.snow, ...d.bell];
+  }
+
+  function buildAtlas(m) {
+    const key = m + '|' + FONT.toFixed(2) + '|' + DPR.toFixed(2);
+    if (atlasKey === key && atlas) return;
+    colors = colorList(m);
+    cellW = Math.ceil(FONT * DPR * 0.96) + 4;
+    cellH = Math.ceil(FONT * DPR * 1.32) + 4;
+    atlasBaseline = Math.round(cellH * 0.78);
+    const c = document.createElement('canvas');
+    c.width = cellW * GLYPHS.length;
+    c.height = cellH * colors.length;
+    const ctx = c.getContext('2d');
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = `700 ${Math.max(6, FONT * DPR)}px "Courier New", "Nimbus Mono PS", monospace`;
+    for (let ci = 0; ci < colors.length; ci++) {
+      ctx.fillStyle = colors[ci];
+      const y = ci * cellH + atlasBaseline;
+      for (let gi = 0; gi < GLYPHS.length; gi++) {
+        ctx.fillText(GLYPHS[gi], gi * cellW + cellW / 2, y);
+      }
+    }
+    atlas = c;
+    atlasKey = key;
+    glowCache.clear();
+  }
+
+  function makeGlow(color) {
+    let g = glowCache.get(color);
+    if (g) return g;
+    const s = 64;
+    g = document.createElement('canvas');
+    g.width = g.height = s;
+    const gx = g.getContext('2d');
+    const grd = gx.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    grd.addColorStop(0, color);
+    grd.addColorStop(0.28, hexToRgba(color, 0.58));
+    grd.addColorStop(1, hexToRgba(color, 0));
+    gx.fillStyle = grd;
+    gx.fillRect(0, 0, s, s);
+    glowCache.set(color, g);
+    return g;
+  }
+
+  function hexToRgba(hex, a) {
+    const h = hex.replace('#', '');
+    const n = parseInt(h.length === 3 ? h.split('').map(x => x + x).join('') : h, 16);
+    return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+  }
+
+  function drawSprite(ctx, glyphIdx, colorIdx, x, y, scale = 1, alpha = 1) {
+    if (!atlas) return;
+    const sx = glyphIdx * cellW;
+    const sy = colorIdx * cellH;
+    const w = (cellW / DPR) * scale;
+    const h = (cellH / DPR) * scale;
+    const dx = Math.round((x - w / 2) * DPR) / DPR;
+    const dy = Math.round((y - h / 2) * DPR) / DPR;
+    if (alpha !== 1) ctx.globalAlpha = alpha;
+    ctx.drawImage(atlas, sx, sy, cellW, cellH, dx, dy, w, h);
+    if (alpha !== 1) ctx.globalAlpha = 1;
+  }
+
+  function resize(force) {
+    const nw = Math.max(1, window.innerWidth);
+    const nh = Math.max(1, window.innerHeight);
+    const ndpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!force && nw === W && nh === H && ndpr === DPR && treeInfo) return;
+    W = nw;
+    H = nh;
+    DPR = ndpr;
+    // 放大基礎字級，讓每個字元清楚可辨識
+    FONT = clamp(6.8, Math.sqrt(W * H) / 165, 11.5);
+    buildAtlas(mode);
+
+    for (const c of [bgCanvas, treeCanvas]) {
+      c.width = Math.round(W * DPR);
+      c.height = Math.round(H * DPR);
+    }
+    bgCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    treeCtx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    treeCtx.textAlign = 'center';
+    treeCtx.textBaseline = 'alphabetic';
+
+    const cw = FONT * 0.82;
+    const ch = FONT * 1.14;
+    cellCssW = cw;
+    cellCssH = ch;
+    cols = Math.ceil(W / cw) + 1;
+    rows = Math.ceil(H / ch) + 1;
+
+    paperGradient = bgCtx.createLinearGradient(0, 0, W * 0.24, H);
+    paperGradient.addColorStop(0, MODES[mode].paper[0]);
+    paperGradient.addColorStop(0.52, MODES[mode].paper[1]);
+    paperGradient.addColorStop(1, MODES[mode].paper[2]);
+
+    buildScene();
+    resetSnow();
+    buildField();
+    initBgLayers();
+    renderBgStatic();
+  }
+
+  function buildScene() {
+    treeInfo = {
+      cx: W * 0.5,
+      top: H * 0.255,
+      bottom: H * 0.815,
+      height: H * 0.56,
+      maxHalf: Math.min(W * 0.25, H * 0.27),
+      baseY: H * 0.862
+    };
+    treeCells = [];
+    starCells = [];
+    bellCells = [];
+    bells = [];
+    featureLights = [];
+    buildTreeCells();
+    buildStarCells();
+    buildTrunkAndBase();
+    buildBells();
+  }
+
+  function addCell(x, y, role, colorIdx, glyphIdx, alpha = 1, size = 1, tier = 0) {
+    treeCells.push({
+      x, y, role,
+      c: colorIdx,
+      g: glyphIdx,
+      seq: randInt(RING_LEN),
+      a: alpha,
+      s: size,
+      t: tier
+    });
+  }
+
+  function cellRate(role) {
+    if (role === 'light') return LIGHT_RATE;
+    if (role === 'bell') return BELL_RATE;
+    return TREE_RATE;
+  }
+
+  function cellGlyph(cell) {
+    const rate = cellRate(cell.role);
+    const boost = cell.ringBoost || 0;
+    const phase = ((time * (rate + boost) + cell.x * 0.08 + cell.y * 0.053) | 0);
+    return glyphRing[(cell.seq + phase) & RING_MASK];
+  }
+
+  function treeHalfAt(t, tier, angleN) {
+    const info = treeInfo;
+    const envelope = info.maxHalf * (0.075 + 0.925 * Math.pow(t, 0.94));
+    const localT = t * 6 - tier;
+    const flare = 0.68 + 0.32 * Math.pow(clamp(localT, 0, 1), 0.62);
+    const skirt = 1 + 0.035 * Math.cos(angleN * 13 + tier * 1.7) + 0.018 * Math.cos(angleN * 31);
+    const shoulders = 0.94 + 0.06 * Math.sin(tier * 2.1 + localT * 2.6);
+    return envelope * flare * skirt * shoulders;
+  }
+
+  function buildTreeCells() {
+    const info = treeInfo;
+    const cw = cellCssW, ch = cellCssH;
+    const treeC = ROLE_OFFSET.tree, lightC = ROLE_OFFSET.light;
+    const startRow = Math.floor(info.top / ch) - 1;
+    const endRow = Math.ceil((info.bottom + info.height * 0.06) / ch) + 1;
+    const startCol = Math.floor((info.cx - info.maxHalf * 1.15) / cw) - 1;
+    const endCol = Math.ceil((info.cx + info.maxHalf * 1.15) / cw) + 1;
+
+    for (let row = startRow; row <= endRow; row++) {
+      const y = row * ch;
+      const t = (y - info.top) / info.height;
+      if (t < 0 || t > 1.035) continue;
+      const tier = clamp(Math.floor(t * 6), 0, 5);
+      const localT = t * 6 - tier;
+      for (let col = startCol; col <= endCol; col++) {
+        const x = col * cw + (row & 1 ? cw * 0.34 : 0);
+        const dx = x - info.cx;
+        const angleN = dx / Math.max(1, info.maxHalf);
+        const half = treeHalfAt(clamp(t, 0, 1), tier, angleN);
+        const edge = Math.abs(dx) / Math.max(1, half);
+        if (edge > 1.015) continue;
+        if (t > 0.985 && Math.random() < 0.45) continue;
+
+        const branch = Math.sin(angleN * 15.5 + tier * 2.4 + localT * 1.2);
+        const sparse = Math.sin(angleN * 27 - t * 9) + Math.sin(angleN * 11 + tier);
+        if (edge > 0.7 && sparse > 1.32 && Math.random() < 0.42) continue;
+        if (edge < 0.42 && Math.abs(dx) < info.maxHalf * 0.02 && Math.random() < 0.34) continue;
+
+        const depthShade = edge > 0.9 ? 0 : edge < 0.32 ? 2 : (branch > 0.1 ? 1 : 0);
+        const lightChance = edge > 0.82 ? 0.024 : 0.015;
+        const isLight = Math.random() < lightChance;
+        let c = treeC + (depthShade === 2 ? 3 : depthShade === 1 ? 2 : (Math.random() < 0.4 ? 1 : 0));
+        let glyphIdx, alpha;
+        if (isLight) {
+          c = lightC + randInt(ROLE_COUNTS.light);
+          glyphIdx = Math.random() < 0.55 ? 0 : 2 + randInt(8);
+          alpha = rand(0.98, 0.78);
+          featureLights.push({
+            x, y,
+            c,
+            phase: rand(Math.PI * 2),
+            speed: rand(1.6, 0.6),
+            scale: rand(2.5, 1.5),
+            a: rand(0.55, 0.32)
+          });
+        } else {
+          glyphIdx = randInt(36);
+          alpha = rand(0.98, 0.72) * (edge > 0.94 ? 0.76 : 1);
+        }
+        addCell(x, y, 'tree', c, glyphIdx, alpha, 1, tier);
+
+        if (edge > 0.76 && localT > 0.7 && Math.random() < 0.3) {
+          const droop = rand(info.height * 0.02, 0.002) * (0.4 + edge * 0.6);
+          addCell(x + rand(0.35, -0.35) * cw, y + droop, 'tree', treeC + randInt(2), randInt(36), rand(0.75, 0.45), 0.9, tier);
+        }
+      }
+    }
+  }
+
+  function buildStarCells() {
+    const info = treeInfo;
+    const cx = info.cx;
+    const cy = info.top - Math.max(H * 0.086, cellCssH * 7.5);
+    const R = Math.max(Math.min(W * 0.056, H * 0.082), cellCssH * 7.2);
+    const r = R * 0.43;
+    const verts = [];
+    for (let i = 0; i < 10; i++) {
+      const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+      const rad = i % 2 === 0 ? R : r;
+      verts.push([cx + Math.cos(ang) * rad, cy + Math.sin(ang) * rad]);
+    }
+    const starC = ROLE_OFFSET.star;
+    const cw = cellCssW, ch = cellCssH;
+    const minY = cy - R, maxY = cy + R * 0.95;
+    for (let row = Math.floor(minY / ch) - 1; row <= Math.ceil(maxY / ch) + 1; row++) {
+      const y = row * ch;
+      const hits = [];
+      for (let i = 0; i < 10; i++) {
+        const a = verts[i], b = verts[(i + 1) % 10];
+        if ((a[1] <= y && b[1] > y) || (b[1] <= y && a[1] > y)) {
+          const k = (y - a[1]) / (b[1] - a[1]);
+          hits.push(a[0] + (b[0] - a[0]) * k);
+        }
+      }
+      hits.sort((p, q) => p - q);
+      for (let h = 0; h + 1 < hits.length; h += 2) {
+        const x0 = hits[h], x1 = hits[h + 1];
+        if (x1 - x0 < cellCssW * 0.3) continue;
+        const n = Math.max(1, Math.round((x1 - x0) / cellCssW));
+        for (let i = 0; i < n; i++) {
+          const x = x0 + ((i + 0.5) / n) * (x1 - x0);
+          const radial = Math.hypot(x - cx, (y - cy) * 1.05) / R;
+          const isCore = radial < 0.28;
+          const isEdge = Math.hypot(x - cx, y - cy) > R * 0.83;
+          const c = starC + (isCore ? 2 : isEdge ? 0 : 1);
+          starCells.push({
+            x, y, c,
+            g: randInt(24),
+            seq: randInt(RING_LEN),
+            a: rand(1, 0.78),
+            phase: rand(Math.PI * 2),
+            core: isCore
+          });
+        }
+      }
+    }
+    for (const cell of starCells) treeCells.push({ ...cell, role: 'star', s: 1, t: 0 });
+    treeInfo.star = { cx, cy, R };
+  }
+
+  function buildTrunkAndBase() {
+    const info = treeInfo;
+    const cw = cellCssW, ch = cellCssH;
+    const trunkC = ROLE_OFFSET.trunk, baseC = ROLE_OFFSET.base;
+    const trunkTop = info.bottom - H * 0.012;
+    const trunkBottom = info.baseY - H * 0.012;
+    const maxTrunkHalf = Math.max(cw * 2.4, Math.min(W * 0.028, H * 0.034));
+    for (let y = trunkTop; y < trunkBottom; y += ch) {
+      const t = (y - trunkTop) / Math.max(1, trunkBottom - trunkTop);
+      const half = maxTrunkHalf * (0.8 + 0.2 * t);
+      const n = Math.max(2, Math.round((half * 2) / cw));
+      for (let i = 0; i < n; i++) {
+        const x = info.cx - half + (i + 0.5) * (half * 2 / n) + (Math.random() - 0.5) * cw * 0.5;
+        addCell(x, y, 'trunk', trunkC + randInt(ROLE_COUNTS.trunk), randInt(36), rand(0.95, 0.72));
+      }
+    }
+
+    const baseY = info.baseY;
+    const rx = info.maxHalf * 0.42;
+    const ry = Math.max(H * 0.028, ch * 3.6);
+    for (let row = -1; row <= Math.ceil((ry * 2) / ch); row++) {
+      const y = baseY - ry + row * ch;
+      const t = (y - (baseY - ry)) / (ry * 2);
+      const arch = Math.sin(Math.PI * clamp(t, 0, 1));
+      if (arch <= 0.05) continue;
+      const half = rx * (0.42 + 0.58 * Math.pow(arch, 0.6));
+      const n = Math.max(3, Math.round(half * 2 / cw));
+      for (let i = 0; i < n; i++) {
+        const x = info.cx - half + (i + 0.5) * (half * 2 / n);
+        const edge = Math.abs(x - info.cx) / half;
+        if (Math.random() < 0.22) continue;
+        addCell(x, y, 'base', baseC + (edge > 0.78 ? 2 : randInt(2)), randInt(36), rand(0.9, 0.56) * (0.6 + arch * 0.4));
+      }
+    }
+  }
+
+  // 用前景彩色字元組成鈴鐺，並建立可點擊的鈴鐺物件
+  function buildBells() {
+    const info = treeInfo;
+    const bellC = ROLE_OFFSET.bell;
+    const cw = cellCssW, ch = cellCssH;
+    const specs = [
+      { id: 'bell-top-l', nx: -0.22, ny: 0.24, r: Math.max(18, FONT * 2.4), cIdx: 0 },
+      { id: 'bell-top-r', nx: 0.23, ny: 0.28, r: Math.max(18, FONT * 2.4), cIdx: 1 },
+      { id: 'bell-mid-l', nx: -0.44, ny: 0.50, r: Math.max(21, FONT * 2.8), cIdx: 2 },
+      { id: 'bell-mid-r', nx: 0.45, ny: 0.54, r: Math.max(21, FONT * 2.8), cIdx: 3 },
+      { id: 'bell-low-l', nx: -0.66, ny: 0.76, r: Math.max(23, FONT * 3.0), cIdx: 4 },
+      { id: 'bell-low-r', nx: 0.68, ny: 0.79, r: Math.max(23, FONT * 3.0), cIdx: 5 }
+    ];
+
+    for (let idx = 0; idx < specs.length; idx++) {
+      const sp = specs[idx];
+      const cx = info.cx + sp.nx * info.maxHalf;
+      const cy = info.top + sp.ny * info.height;
+      const bellObj = {
+        id: sp.id,
+        index: idx,
+        x: cx,
+        y: cy,
+        radius: Math.max(sp.r * 1.35, 22),
+        shake: 0,
+        pulse: 0,
+        colorIndex: bellC + (sp.cIdx % ROLE_COUNTS.bell),
+        cells: []
+      };
+
+      const rx = sp.r * 0.72;
+      const ry = sp.r * 0.85;
+      const stepsX = Math.max(5, Math.ceil((rx * 2) / cw));
+      const stepsY = Math.max(6, Math.ceil((ry * 2) / ch));
+
+      for (let iy = -stepsY; iy <= stepsY; iy++) {
+        const ny = iy / stepsY; // -1 (頂環) .. +1 (鐘口下緣)
+        if (ny < -0.95 || ny > 0.95) continue;
+        // 鐘形輪廓：上半圓拱、下半向外展開
+        const bellWidth = ny < -0.55
+          ? 0.24
+          : (0.35 + 0.65 * Math.pow(clamp((ny + 0.55) / 1.5, 0, 1), 0.75));
+        const flareBottom = ny > 0.72 ? 1.12 : 1.0;
+
+        for (let ix = -stepsX; ix <= stepsX; ix++) {
+          const nx = ix / stepsX;
+          const ax = Math.abs(nx);
+          if (ax > bellWidth * flareBottom) continue;
+
+          // 鈴鐺中央下方留出鐘舌小點
+          const isClapper = ny > 0.72 && ax < 0.16;
+          const isRim = ny > 0.68 && ax >= bellWidth * 0.78;
+          const isCrown = ny < -0.52;
+
+          let c = bellObj.colorIndex;
+          if (isCrown) c = bellC + ((sp.cIdx + 4) % ROLE_COUNTS.bell);
+          else if (isClapper) c = bellC + ((sp.cIdx + 1) % ROLE_COUNTS.bell);
+          else if (isRim) c = bellC + ((sp.cIdx + 2) % ROLE_COUNTS.bell);
+
+          const cell = {
+            x: cx + nx * rx,
+            y: cy + ny * ry,
+            dx: nx * rx,
+            dy: ny * ry,
+            role: 'bell',
+            c,
+            g: randInt(28),
+            seq: randInt(RING_LEN),
+            a: 0.98,
+            s: isClapper ? 1.05 : 1.02,
+            t: 0,
+            bell: bellObj
+          };
+          bellObj.cells.push(cell);
+          bellCells.push(cell);
+          treeCells.push(cell);
+        }
+      }
+      bells.push(bellObj);
+    }
+  }
+
+  // 預留的鈴鐺點擊互動函式：之後可在此擴充音效、連擊或客製效果
+  function handleBellClick(bell) {
+    if (!bell) return;
+    bell.shake = 1;
+    bell.pulse = 1;
+    spawnSparks(bell.x, bell.y, bell.colorIndex);
+    statusEl.textContent = `觸發字元鈴鐺 ${bell.index + 1}`;
+  }
+
+  function findClickedBell(x, y) {
+    for (let i = 0; i < bells.length; i++) {
+      const b = bells[i];
+      if (Math.hypot(x - b.x, y - b.y) <= b.radius) return b;
+    }
+    return null;
+  }
+
+  function initBgLayers() {
+    const cw = cellCssW, ch = cellCssH;
+    const info = treeInfo;
+    const treeClear = (x, y) => {
+      const t = (y - info.top) / info.height;
+      if (t < -0.12 || t > 1.12) return false;
+      const half = info.maxHalf * (0.075 + 0.925 * Math.pow(clamp(t, 0, 1), 0.94)) * 0.86;
+      return Math.abs(x - info.cx) < half + cw * 2.2 && y < info.bottom + H * 0.015;
+    };
+
+    const cap = Math.ceil(cols * rows * 1.15) + 96;
+    bg.x = new Float32Array(cap);
+    bg.y = new Float32Array(cap);
+    bg.s = new Float32Array(cap);
+    bg.a = new Float32Array(cap);
+    bg.ci = new Uint8Array(cap);
+    bg.star = new Uint8Array(cap);
+    bg.seq = new Uint16Array(cap);
+    let k = 0;
+
+    for (let row = 0; row < rows && k < cap; row++) {
+      const y = row * ch;
+      for (let col = 0; col < cols && k < cap; col++) {
+        const x = col * cw + (row & 1 ? cw * 0.34 : 0);
+        if (treeClear(x, y)) continue;
+        if (Math.random() < 0.08) continue;
+        bg.x[k] = x;
+        bg.y[k] = y;
+        bg.s[k] = rand(0.92, 0.76);
+        bg.a[k] = rand(0.42, 0.2);
+        bg.ci[k] = randInt(ROLE_COUNTS.bg);
+        bg.seq[k] = randInt(RING_LEN);
+        k++;
+      }
+    }
+
+    const speckles = Math.round((W * H) / 16000);
+    for (let i = 0; i < speckles && k < cap; i++) {
+      const x = rand(W), y = rand(H);
+      if (treeClear(x, y)) continue;
+      bg.x[k] = x;
+      bg.y[k] = y;
+      bg.s[k] = rand(0.96, 0.74);
+      bg.a[k] = rand(0.38, 0.18);
+      bg.ci[k] = randInt(ROLE_COUNTS.bgStar);
+      bg.star[k] = 1;
+      bg.seq[k] = randInt(RING_LEN);
+      k++;
+    }
+
+    bg.n = k;
+    bg.x = bg.x.subarray(0, k);
+    bg.y = bg.y.subarray(0, k);
+    bg.s = bg.s.subarray(0, k);
+    bg.a = bg.a.subarray(0, k);
+    bg.ci = bg.ci.subarray(0, k);
+    bg.star = bg.star.subarray(0, k);
+    bg.seq = bg.seq.subarray(0, k);
+    buildBgGrid();
+  }
+
+  function buildBgGrid() {
+    const gw = Math.max(56, Math.min(96, Math.min(W, H) * 0.09));
+    bg.gw = gw;
+    bg.gh = gw;
+    bg.cols = Math.ceil(W / gw) + 2;
+    bg.rows = Math.ceil(H / gw) + 2;
+    const total = bg.cols * bg.rows;
+    const counts = new Int32Array(total + 1);
+    const bucketOf = i => {
+      const bx = clamp((bg.x[i] / gw) | 0, 0, bg.cols - 1);
+      const by = clamp((bg.y[i] / gw) | 0, 0, bg.rows - 1);
+      return by * bg.cols + bx;
+    };
+    for (let i = 0; i < bg.n; i++) counts[bucketOf(i) + 1]++;
+    for (let i = 0; i < total; i++) counts[i + 1] += counts[i];
+    const items = new Int32Array(bg.n);
+    const cursor = counts.slice();
+    for (let i = 0; i < bg.n; i++) items[cursor[bucketOf(i)]++] = i;
+    bg.grid = { starts: counts, items };
+  }
+
+  function forEachBgIn(x0, y0, x1, y1, fn) {
+    if (!bg.grid) return;
+    const gw = bg.gw, gh = bg.gh;
+    const cx0 = clamp((x0 / gw) | 0, 0, bg.cols - 1);
+    const cx1 = clamp((x1 / gw) | 0, 0, bg.cols - 1);
+    const cy0 = clamp((y0 / gh) | 0, 0, bg.rows - 1);
+    const cy1 = clamp((y1 / gh) | 0, 0, bg.rows - 1);
+    const { starts, items } = bg.grid;
+    for (let cy = cy0; cy <= cy1; cy++) {
+      const rowBase = cy * bg.cols;
+      for (let cx = cx0; cx <= cx1; cx++) {
+        const b = rowBase + cx;
+        for (let p = starts[b], e = starts[b + 1]; p < e; p++) fn(items[p]);
+      }
+    }
+  }
+
+  function bgGlyphIndex(i, extraRate = 0) {
+    const step = ((time * (BG_RATE + extraRate) + i * 11) | 0);
+    return glyphRing[(bg.seq[i] + step) & RING_MASK];
+  }
+
+  function renderBgStatic() {
+    const cacheKey = `${mode}|${Math.round(W)}x${Math.round(H)}@${DPR}|f${FONT.toFixed(1)}`;
+    const cached = bgBaseCache.get(cacheKey);
+    if (cached) {
+      bgBase = cached;
+      bgCtx.clearRect(0, 0, W, H);
+      bgCtx.fillStyle = paperGradient;
+      bgCtx.fillRect(0, 0, W, H);
+      bgCtx.drawImage(bgBase, 0, 0, W, H);
+      buildDust();
+      return;
+    }
+    if (bgBaseCache.size > 6) bgBaseCache.clear();
+
+    const c = document.createElement('canvas');
+    c.width = Math.round(W * DPR);
+    c.height = Math.round(H * DPR);
+    const cx = c.getContext('2d');
+    cx.setTransform(DPR, 0, 0, DPR, 0, 0);
+    cx.fillStyle = paperGradient;
+    cx.fillRect(0, 0, W, H);
+
+    const bgC = ROLE_OFFSET.bg, bgStarC = ROLE_OFFSET.bgStar;
+    for (let i = 0; i < bg.n; i++) {
+      const colorIdx = (bg.star[i] ? bgStarC : bgC) + bg.ci[i];
+      drawSprite(cx, bgGlyphIndex(i, 0), colorIdx, bg.x[i], bg.y[i], bg.s[i], bg.a[i]);
+    }
+
+    bgBase = c;
+    bgBaseCache.set(cacheKey, bgBase);
+    bgCtx.clearRect(0, 0, W, H);
+    bgCtx.fillStyle = paperGradient;
+    bgCtx.fillRect(0, 0, W, H);
+    bgCtx.drawImage(bgBase, 0, 0, W, H);
+    buildDust();
+  }
+
+  function buildDust() {
+    const bgC = ROLE_OFFSET.bg;
+    const dustCount = clamp(Math.round((W * H) / 48000), 10, 32);
+    bgDust = [];
+    for (let i = 0; i < dustCount; i++) {
+      bgDust.push({
+        x: rand(W), y: rand(H),
+        c: bgC + randInt(ROLE_COUNTS.bg),
+        seq: randInt(RING_LEN),
+        a: rand(0.45, 0.2),
+        ph: rand(Math.PI * 2),
+        sp: rand(0.6, 0.2)
+      });
+    }
+  }
+
+  // 在局部方塊內先用靜態底圖覆蓋舊字元，再畫出受影響的背景字元（含吹散與加速換字）
+  function repaintBgLocal(x0, y0, x1, y1, extraRate) {
+    if (!bgBase || !bg.grid) return;
+    const pad = Math.ceil(FONT * 3.5);
+    const rx0 = clamp(Math.floor(x0 - pad), 0, W);
+    const ry0 = clamp(Math.floor(y0 - pad), 0, H);
+    const rx1 = clamp(Math.ceil(x1 + pad), 0, W);
+    const ry1 = clamp(Math.ceil(y1 + pad), 0, H);
+    const rw = rx1 - rx0, rh = ry1 - ry0;
+    if (rw <= 0 || rh <= 0) return;
+
+    const sx = rx0 * DPR, sy = ry0 * DPR, sw = rw * DPR, sh = rh * DPR;
+    bgCtx.drawImage(bgBase, sx, sy, sw, sh, rx0, ry0, rw, rh);
+
+    const bgC = ROLE_OFFSET.bg, bgStarC = ROLE_OFFSET.bgStar;
+    forEachBgIn(rx0 - pad, ry0 - pad, rx1 + pad, ry1 + pad, i => {
+      let ox = 0, oy = 0;
+      if (!reduced) {
+        const off = fieldOffset(bg.x[i], bg.y[i]);
+        ox = off[0];
+        oy = off[1];
+      }
+      const colorIdx = (bg.star[i] ? bgStarC : bgC) + bg.ci[i];
+      const g = bgGlyphIndex(i, extraRate);
+      drawSprite(bgCtx, g, colorIdx, bg.x[i] + ox, bg.y[i] + oy, bg.s[i], Math.min(0.65, bg.a[i] * 1.15));
+    });
+  }
+
+  function drawBgFrame() {
+    bgCtx.clearRect(0, 0, W, H);
+    bgCtx.fillStyle = paperGradient;
+    bgCtx.fillRect(0, 0, W, H);
+    if (bgBase) bgCtx.drawImage(bgBase, 0, 0, W, H);
+
+    // 指標經過周圍背景時：吹散位移＋加快換字
+    if (!reduced && pointer.active && pointer.x > -999) {
+      const r = Math.max(24, field.size * 0.65);
+      repaintBgLocal(pointer.x - r, pointer.y - r, pointer.x + r, pointer.y + r, 7.5);
+    }
+
+    // 少量隨機區塊持續換字，維持背景動態且不重畫全螢幕
+    if (!reduced && bg.grid && bg.cols > 0 && bg.rows > 0) {
+      for (let t = 0; t < 2; t++) {
+        const bx = randInt(bg.cols) * bg.gw;
+        const by = randInt(bg.rows) * bg.gh;
+        repaintBgLocal(bx, by, bx + bg.gw, by + bg.gh, 3.5);
+      }
+    }
+
+    for (const d of bgDust) {
+      const ox = Math.sin(time * d.sp + d.ph) * 4.5;
+      const oy = Math.cos(time * d.sp * 0.7 + d.ph) * 3.5;
+      let px = 0, py = 0;
+      if (!reduced) {
+        const off = fieldOffset(d.x, d.y);
+        px = off[0];
+        py = off[1];
+      }
+      const g = glyphRing[(d.seq + (((time * (BG_RATE * 2.2) + d.x * 0.05) | 0))) & RING_MASK];
+      drawSprite(bgCtx, g, d.c, d.x + ox + px, d.y + oy + py, 0.82, d.a);
+    }
+  }
+
+  function buildField() {
+    field.size = Math.max(24, Math.min(38, Math.min(W, H) * 0.036));
+    field.cols = Math.ceil(W / field.size) + 2;
+    field.rows = Math.ceil(H / field.size) + 2;
+    field.vx = new Float32Array(field.cols * field.rows);
+    field.vy = new Float32Array(field.cols * field.rows);
+  }
+
+  function resetSnow() {
+    const count = clamp(Math.round((W * H) / 15000), 28, 105);
+    snow = [];
+    for (let i = 0; i < count; i++) {
+      const front = Math.random() < 0.45;
+      snow.push({
+        x: rand(W),
+        y: rand(H + H * 0.25),
+        z: rand(1, 0.35),
+        vy: rand(15, 5),
+        sway: rand(Math.PI * 2),
+        speed: rand(0.65, 0.18),
+        seq: randInt(RING_LEN),
+        c: ROLE_OFFSET.snow + randInt(ROLE_COUNTS.snow),
+        front,
+        a: rand(0.82, 0.38)
+      });
+    }
+  }
+
+  function updateField(dt) {
+    const { cols: fc, rows: fr, size, vx, vy } = field;
+    const decay = Math.pow(0.86, dt * 60);
+    for (let i = 0, n = fc * fr; i < n; i++) {
+      vx[i] *= decay;
+      vy[i] *= decay;
+      if (Math.abs(vx[i]) < 0.01) vx[i] = 0;
+      if (Math.abs(vy[i]) < 0.01) vy[i] = 0;
+    }
+    if (!pointer.active || !pointer.moved) return;
+    // 吹散半徑控制在原本的 1/3 到 1/4 左右
+    const R = Math.max(20, size * 0.5);
+    const R2 = R * R;
+    const px = pointer.x, py = pointer.y;
+    const speed = Math.min(46, Math.hypot(pointer.dx, pointer.dy) * 1.8 + 5);
+    const minC = Math.max(0, Math.floor((px - R) / size));
+    const maxC = Math.min(fc - 1, Math.ceil((px + R) / size));
+    const minR = Math.max(0, Math.floor((py - R) / size));
+    const maxR = Math.min(fr - 1, Math.ceil((py + R) / size));
+    for (let gy = minR; gy <= maxR; gy++) {
+      for (let gx = minC; gx <= maxC; gx++) {
+        const cx = gx * size, cy = gy * size;
+        const dx = cx - px, dy = cy - py;
+        const d2 = dx * dx + dy * dy;
+        if (d2 > R2 || d2 < 0.001) continue;
+        const d = Math.sqrt(d2);
+        const fall = 1 - d / R;
+        const force = speed * fall * fall;
+        const idx = gy * fc + gx;
+        vx[idx] += (dx / d) * force + pointer.dx * 0.18 * fall;
+        vy[idx] += (dy / d) * force + pointer.dy * 0.18 * fall;
+      }
+    }
+  }
+
+  function fieldOffset(x, y) {
+    const { cols: fc, rows: fr, size, vx, vy } = field;
+    if (!fc || !fr) return [0, 0];
+    const gx = clamp(x / size, 0, fc - 1.001);
+    const gy = clamp(y / size, 0, fr - 1.001);
+    const x0 = gx | 0, y0 = gy | 0;
+    const tx = gx - x0, ty = gy - y0;
+    const i0 = y0 * fc + x0;
+    const i1 = i0 + 1;
+    const i2 = i0 + fc;
+    const i3 = i2 + 1;
+    const a = vx[i0] + (vx[i1] - vx[i0]) * tx;
+    const b = vx[i2] + (vx[i3] - vx[i2]) * tx;
+    const c = vy[i0] + (vy[i1] - vy[i0]) * tx;
+    const d = vy[i2] + (vy[i3] - vy[i2]) * tx;
+    const maxOff = FONT * 0.95;
+    return [
+      clamp(a + (b - a) * ty, -maxOff, maxOff),
+      clamp(c + (d - c) * ty, -maxOff, maxOff)
+    ];
+  }
+
+  // 定期推進少量背景格的基礎序列起點，避免長期停留在同一組字元
+  function advanceBgSeq(dt) {
+    bgSwapClock += dt;
+    if (bgSwapClock < 0.08 || !bg.n) return;
+    bgSwapClock = 0;
+    const count = clamp(Math.round(bg.n * 0.015), 6, 48);
+    for (let k = 0; k < count; k++) {
+      const idx = randInt(bg.n);
+      bg.seq[idx] = (bg.seq[idx] + 1) & RING_MASK;
+    }
+  }
+
+  function updateBells(dt) {
+    for (let i = 0; i < bells.length; i++) {
+      const b = bells[i];
+      if (b.shake > 0) b.shake = Math.max(0, b.shake - dt * 2.2);
+      if (b.pulse > 0) b.pulse = Math.max(0, b.pulse - dt * 1.8);
+    }
+  }
+
+  function drawSnow(ctx, front, dt) {
+    for (let i = 0; i < snow.length; i++) {
+      const f = snow[i];
+      if (f.front !== front) continue;
+      if (dt > 0) {
+        f.y += f.vy * f.z * dt * 9;
+        f.x += Math.sin(time * f.speed + f.sway) * 0.25 + f.z * 0.14;
+        if (f.y > H + 12) { f.y = -10; f.x = rand(W); }
+        if (f.x > W + 12) f.x = -8;
+        if (f.x < -12) f.x = W + 8;
+      }
+      const g = glyphRing[(f.seq + (((time * SNOW_RATE + i * 5) | 0))) & RING_MASK];
+      const scale = 0.65 + f.z * 0.55;
+      drawSprite(ctx, g, f.c, f.x, f.y, scale, f.front ? f.a : f.a * 0.78);
+    }
+  }
+
+  function drawTreeFrame(dt) {
+    treeCtx.clearRect(0, 0, W, H);
+    drawSnow(treeCtx, false, dt);
+
+    const pulse = (Math.sin(time * 1.6) + 1) / 2;
+    const blowR = Math.max(20, field.size * 0.5);
+
+    for (let i = 0; i < treeCells.length; i++) {
+      const cell = treeCells[i];
+      let ox = 0, oy = 0;
+      let px = cell.x, py = cell.y;
+      let scale = cell.s;
+
+      if (cell.role === 'bell' && cell.bell) {
+        const b = cell.bell;
+        const swing = Math.sin(time * 2.1 + b.index * 1.3) * 0.06 + Math.sin(time * 24) * b.shake * 0.28;
+        const cosA = Math.cos(swing), sinA = Math.sin(swing);
+        const rdx = cell.dx * cosA - cell.dy * sinA;
+        const rdy = cell.dx * sinA + cell.dy * cosA;
+        px = b.x + rdx;
+        py = b.y + rdy;
+        scale = cell.s * (1 + b.pulse * 0.22);
+      }
+
+      if (!reduced) {
+        const off = fieldOffset(px, py);
+        ox = off[0];
+        oy = off[1];
+        oy += Math.sin(time * 0.8 + px * 0.01 + py * 0.013) * 0.35;
+        const nearPointer = pointer.active && Math.hypot(px - pointer.x, py - pointer.y) <= blowR * 1.2;
+        cell.ringBoost = nearPointer ? 6.0 : 0;
+      } else {
+        cell.ringBoost = 0;
+      }
+
+      const g = reduced ? cell.g : cellGlyph(cell);
+      drawSprite(treeCtx, g, cell.c, px + ox, py + oy, scale, cell.a);
+    }
+
+    if (!reduced) {
+      treeCtx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < featureLights.length; i++) {
+        const L = featureLights[i];
+        const tw = Math.sin(time * L.speed + L.phase);
+        const alpha = L.a * (0.55 + 0.45 * tw);
+        if (alpha <= 0.03) continue;
+        const size = FONT * L.scale * (2.6 + tw * 0.3);
+        const glow = makeGlow(colors[L.c]);
+        treeCtx.globalAlpha = Math.min(0.45, alpha);
+        treeCtx.drawImage(glow, L.x - size / 2, L.y - size / 2, size, size);
+      }
+      treeCtx.globalAlpha = 1;
+
+      for (let i = 0; i < bells.length; i++) {
+        const b = bells[i];
+        if (b.pulse > 0.02) {
+          const halo = makeGlow(colors[b.colorIndex]);
+          const hs = b.radius * (2.2 + (1 - b.pulse) * 1.1);
+          treeCtx.globalAlpha = b.pulse * 0.42;
+          treeCtx.drawImage(halo, b.x - hs / 2, b.y - hs / 2, hs, hs);
+          treeCtx.globalAlpha = 1;
+        }
+      }
+
+      const s = treeInfo.star;
+      if (s) {
+        const halo = makeGlow(colors[ROLE_OFFSET.star + 2]);
+        const size = s.R * 3.1 * (0.98 + pulse * 0.05);
+        treeCtx.globalAlpha = MODES[mode].glow + pulse * 0.04;
+        treeCtx.drawImage(halo, s.cx - size / 2, s.cy - size / 2, size, size);
+        treeCtx.globalAlpha = 1;
+      }
+
+      drawSnow(treeCtx, true, dt);
+      drawSparks(dt);
+    }
+  }
+
+  function drawSparks(dt) {
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life -= dt;
+      if (p.life <= 0) { sparks.splice(i, 1); continue; }
+      p.vy += 95 * dt;
+      p.vx *= Math.pow(0.97, dt * 60);
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      const a = clamp(p.life / p.maxLife, 0, 1);
+      const size = 0.72 + a * 0.72;
+      drawSprite(treeCtx, p.g, p.c, p.x, p.y, size, a * p.a);
+      if (Math.random() < 0.35) {
+        const g2 = makeGlow(colors[p.c]);
+        const gs = FONT * 2.4 * a;
+        treeCtx.globalAlpha = a * 0.35;
+        treeCtx.drawImage(g2, p.x - gs / 2, p.y - gs / 2, gs, gs);
+        treeCtx.globalAlpha = 1;
+      }
+    }
+  }
+
+  function spawnSparks(x, y, forcedColorIdx) {
+    if (reduced) return;
+    const count = 32 + ((Math.random() * 18) | 0);
+    for (let i = 0; i < count; i++) {
+      const ang = rand(Math.PI * 2);
+      const speed = rand(215, 38);
+      const life = rand(1.15, 0.45);
+      sparks.push({
+        x, y,
+        vx: Math.cos(ang) * speed,
+        vy: Math.sin(ang) * speed - rand(75, 12),
+        life,
+        maxLife: life,
+        g: randInt(36),
+        c: typeof forcedColorIdx === 'number' && Math.random() < 0.65
+          ? forcedColorIdx
+          : (ROLE_OFFSET.light + randInt(ROLE_COUNTS.light)),
+        a: rand(0.96, 0.55)
+      });
+    }
+    if (sparks.length > 420) sparks.splice(0, sparks.length - 420);
+  }
+
+  function frame(ts) {
+    if (!started) return;
+    const dt = Math.min(0.05, Math.max(0, (ts - lastTs) / 1000 || 0));
+    lastTs = ts;
+    if (reduced) return;
+    time += dt;
+    pointer.moved *= Math.pow(0.8, dt * 60);
+    updateField(dt);
+    updateBells(dt);
+    advanceBgSeq(dt);
+    drawBgFrame();
+    drawTreeFrame(dt);
+    raf = requestAnimationFrame(frame);
+  }
+
+  function startLoop() {
+    cancelAnimationFrame(raf);
+    started = true;
+    if (reduced) {
+      drawBgFrame();
+      drawIdle();
+      return;
+    }
+    lastTs = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  function drawIdle() {
+    drawBgFrame();
+    drawTreeFrame(0);
+  }
+
+  function updateTheme() {
+    const m = MODES[mode];
+    const root = document.documentElement;
+    root.style.setProperty('--paper-hi', m.paper[0]);
+    root.style.setProperty('--paper', m.paper[1]);
+    root.style.setProperty('--paper-lo', m.paper[2]);
+    root.style.setProperty('--gold', m.accent);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', m.paper[0]);
+  }
+
+  function applyMode(next, opts = {}) {
+    if (!MODES[next]) next = 'shine';
+    mode = next;
+    updateTheme();
+    buildAtlas(mode);
+    const grad = bgCtx.createLinearGradient(0, 0, W * 0.24, H);
+    grad.addColorStop(0, MODES[mode].paper[0]);
+    grad.addColorStop(0.52, MODES[mode].paper[1]);
+    grad.addColorStop(1, MODES[mode].paper[2]);
+    paperGradient = grad;
+    renderBgStatic();
+    for (const btn of document.querySelectorAll('.mode-btn')) {
+      btn.setAttribute('aria-pressed', String(btn.dataset.mode === mode));
+    }
+    statusEl.textContent = '目前模式：' + MODES[mode].label;
+    if (opts.silent !== true && location.protocol !== 'file:') {
+      const url = new URL(location.href);
+      url.searchParams.set('mode', mode);
+      history.replaceState(null, '', url);
+    }
+    if (reduced) drawIdle();
+  }
+
+  function cycleMode(dir = 1) {
+    const i = MODE_KEYS.indexOf(mode);
+    applyMode(MODE_KEYS[(i + dir + MODE_KEYS.length) % MODE_KEYS.length]);
+  }
+
+  function setPointer(e) {
+    const prevX = pointer.x, prevY = pointer.y;
+    pointer.x = e.clientX;
+    pointer.y = e.clientY;
+    pointer.active = true;
+    if (prevX > -999) {
+      pointer.dx = e.clientX - prevX;
+      pointer.dy = e.clientY - prevY;
+      pointer.moved = Math.min(3, pointer.moved + Math.hypot(pointer.dx, pointer.dy) / 24);
+    }
+  }
+
+  window.addEventListener('pointermove', setPointer, { passive: true });
+  window.addEventListener('pointerdown', e => {
+    setPointer(e);
+    const hitBell = findClickedBell(e.clientX, e.clientY);
+    if (hitBell) {
+      handleBellClick(hitBell);
+    } else {
+      spawnSparks(e.clientX, e.clientY);
+    }
+  }, { passive: true });
+  window.addEventListener('pointerleave', () => {
+    pointer.active = false;
+    pointer.x = pointer.y = -9999;
+  }, { passive: true });
+  window.addEventListener('pointercancel', () => {
+    pointer.active = false;
+  }, { passive: true });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space' || e.key === 'm' || e.key === 'M') {
+      e.preventDefault();
+      cycleMode(1);
+    } else if (e.key === 'ArrowRight') {
+      cycleMode(1);
+    } else if (e.key === 'ArrowLeft') {
+      cycleMode(-1);
+    } else if (/^[1-4]$/.test(e.key)) {
+      applyMode(MODE_KEYS[+e.key - 1]);
+    }
+  });
+
+  for (const btn of document.querySelectorAll('.mode-btn')) {
+    btn.addEventListener('click', () => {
+      applyMode(btn.dataset.mode);
+      btn.blur();
+    });
+  }
+
+  const onReduceChange = () => {
+    reduced = reduceQuery.matches;
+    if (reduced) {
+      cancelAnimationFrame(raf);
+      time = 0;
+      drawIdle();
+    } else {
+      startLoop();
+    }
+  };
+  if (reduceQuery.addEventListener) reduceQuery.addEventListener('change', onReduceChange);
+  else if (reduceQuery.addListener) reduceQuery.addListener(onReduceChange);
+
+  let resizeQueued = false;
+  function scheduleResize() {
+    if (resizeQueued) return;
+    resizeQueued = true;
+    requestAnimationFrame(() => {
+      resizeQueued = false;
+      resize(false);
+      if (reduced) drawIdle();
+    });
+  }
+  window.addEventListener('resize', scheduleResize);
+  window.addEventListener('orientationchange', scheduleResize);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      cancelAnimationFrame(raf);
+    } else if (!reduced) {
+      startLoop();
+    }
+  });
+
+  document.addEventListener('gesturestart', e => e.preventDefault());
+
+  buildRing();
+  const initialMode = new URLSearchParams(location.search).get('mode');
+  if (initialMode && MODES[initialMode]) mode = initialMode;
+  updateTheme();
+  resize(true);
+  applyMode(mode, { silent: true });
+  startLoop();
+})();
+</script>
+</body>
+</html>
